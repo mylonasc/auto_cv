@@ -58,6 +58,12 @@ absolute (or `~`-expanded absolute) paths. `AUTO_CV_DATA_ROOT` defaults to its
 CWD. HTTP repositories, CLI assets, templates and cache use these same rules.
 User-supplied relative CLI input/output paths deliberately remain caller-relative.
 Legacy Google key-file configuration resolves relative paths against the checkout.
+A fresh checkout ships no runtime `data/` contents; the first request for a
+missing `master` CV version seeds it deterministically from the tracked
+`assets/initial_master.json` snapshot (atomic write, logged, never
+overwriting). Other versions still 404. Managed template packages stay
+user-created: the two shipped starters are always importable from the
+checkout assets, and the static registry supports both legacy IDs.
 
 `requirements.txt` is the sole runtime dependency source and is read by
 `pyproject.toml`. `requirements-test-extra.txt` and `requirements-otel-extra.txt`

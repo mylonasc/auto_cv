@@ -11,11 +11,20 @@ from pathlib import Path
 from threading import RLock
 
 from src.cv_storage import cv_version_path, find_cv_file, load_cv_file, normalize_cv_data, save_cv_file
+from src.paths import project_root
 from src.storage import atomic_write_json
 from .models.api_models import WorkingCopy, Submission, RenderRecord
 from .models.legacy import normalize_working_copy, normalize_persisted_submission
 
 logger = logging.getLogger(__name__)
+
+SEED_MASTER_FILENAME = "initial_master.json"
+
+
+def _seed_master_source():
+    """Tracked first-boot CV snapshot; live user data is never synced into git."""
+    path = project_root() / "assets" / SEED_MASTER_FILENAME
+    return path if path.is_file() else None
 
 
 def identifier(value: str) -> str:
@@ -30,9 +39,32 @@ class CVRepository:
         self.directory.mkdir(parents=True, exist_ok=True)
         self.lock = RLock()
 
+    def _ensure_master(self, candidate):
+        """Seed the primordial master from shipped assets on a fresh checkout.
+
+        Only when no master (or legacy bundle) exists yet; existing files are
+        never overwritten. A candidate mismatch skips seeding and preserves
+        the previous not-found behavior.
+        """
+        if find_cv_file(self.directory, candidate, "master").exists():
+            return
+        seed = _seed_master_source()
+        if seed is None:
+            return
+        try:
+            data = normalize_cv_data(json.loads(seed.read_text(encoding="utf-8")), candidate)
+        except ValueError:
+            logger.warning("Skipping master seed for %s: shipped snapshot does not match", candidate)
+            return
+        save_cv_file(cv_version_path(self.directory, candidate, "master"), data)
+        logger.info("Seeded CV master for %s from shipped assets", candidate)
+
     def get(self, candidate, version="master"):
         with self.lock:
-            return load_cv_file(find_cv_file(self.directory, identifier(candidate), identifier(version)), candidate)
+            candidate, version = identifier(candidate), identifier(version)
+            if version == "master":
+                self._ensure_master(candidate)
+            return load_cv_file(find_cv_file(self.directory, candidate, version), candidate)
 
     def save(self, candidate, version, data, *, create=False):
         with self.lock:
@@ -46,6 +78,7 @@ class CVRepository:
     def list(self, candidate):
         with self.lock:
             candidate = identifier(candidate)
+            self._ensure_master(candidate)
             files = {path.stem: path for path in (self.directory / candidate).glob("*.json")}
             master = find_cv_file(self.directory, candidate, "master")
             if "master" not in files and master.exists():
