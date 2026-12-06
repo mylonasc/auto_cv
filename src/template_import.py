@@ -19,8 +19,8 @@ from .template_package import (TemplatePackage, ComposedFragments, BinaryAsset, 
 from .template_registry import TemplateError, parse_template_definitions
 
 BUILTINS = {
-    "default_cv": ("assets/latex_cv_template_v0.tex", "76de645ffef03ce12b570d6c7eda42ce23628ac444c3de3861fd2184acb2722a"),
-    "template2": ("assets/latex_cv_template_v2.tex", "4485da449734766a858ef6537a9d0aa2fb1bc46c654a3b4ac8409916e1fc622e"),
+    "default_cv": ("assets/latex_cv_template_v0.tex", "7c152e4ae09c0cd7455a829a4e18dada595e2a63e7b9970e8b2cb0b77c3e3ba4"),
+    "template2": ("assets/latex_cv_template_v2.tex", "435e605eb409ed0cf111ccb0cd4645ae3b5a2057310d934791204aba6591b5f1"),
 }
 
 
