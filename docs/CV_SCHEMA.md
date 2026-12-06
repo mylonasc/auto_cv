@@ -89,3 +89,28 @@ This change does not migrate the repository's existing user files automatically.
 Offline tests exercise adaptation, real API/CLI processing, both configured CV
 templates, and failure recovery; PDF execution is faked at the process boundary.
 Real XeLaTeX compilation remains the explicit smoke check in `tests/README.md`.
+
+## Shipped experience defaults
+
+`assets/initial_master.json` is the first-boot CV; its `experience_sections`
+matches the standalone list in `assets/experience_fields_oct25.json`. Explicit
+content updates must update both so fresh checkouts do not seed an older CV.
+The historical `assets/full_cv.json` export is not the first-boot default.
+
+The December 2026 merge reviewed `/tmp/auto_cv`'s saved `studio.json`,
+`master.json`, `v3_12062026.json`, and recent working copies. Substantive
+additions from Studio and working copies `0c40222f`, `89709720`, `982c2338`,
+and `7b062791` were combined with the existing defaults: separate EPAM
+evaluation/token-saving accomplishments, RAG/tool-calling benchmark details,
+XGBoost, speech-benchmark tooling, time-series/graph research, and UQLab
+regression methods. Existing integration/authentication bullets and richer
+Deloitte content were retained rather than inheriting job-specific omissions.
+The deselected Credit Suisse IV-fitting draft was excluded at the user's
+request. Date formatting, American spelling, and LaTeX escapes were preserved.
+
+This is an explicit source-content merge, not an automatic runtime migration.
+Existing master files do not automatically pick up source-default updates.
+Applying these experiences to an existing master requires an explicit
+recoverable save through `src.cv_storage`, preserving its statements, metadata,
+and template settings. Other CV versions, working copies, and pinned template
+packages remain untouched.

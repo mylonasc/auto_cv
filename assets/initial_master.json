@@ -22,8 +22,10 @@
         "Architected the core backend framework for LangGraph-based GenAI agents for portfolio optimization and insights (Python, FastAPI).",
         "Led integration of the agentic AI platform with two legacy systems and created a modular, reusable orchestrator agent template.",
         "Implemented CI/CD pipelines and configured internal IaC templates (Terraform, Ansible, containerization, GitLab).",
-        "Built an internal LangGraph evaluation and benchmarking library to systematically test agent reliability, reducing token consumption by 35\\% across revised agent factory templates for target use cases.",
-        "Owned authentication and authorization architecture for hybrid-cloud API integrations, led the related governance process, and built the backend token-exchange service."
+        "Built an internal evaluation and benchmarking library for systematic testing of agent performance and reliability.",
+        "Owned authentication and authorization architecture for hybrid-cloud API integrations, led the related governance process, and built the backend token-exchange service.",
+        "Reduced token consumption by 35\\% by implementing custom agent factory templates for target use cases in wealth management.",
+        "Implemented a custom agentic hybrid RAG and tool-calling conversational chatbot with LangGraph, and benchmarked it against the client's pre-existing one (Dataiku-native), demonstrating a 66.7\\% improvement in QA correctness as measured by LLM-as-a-judge benchmarks on SME-provided questions."
       ]
     },
     {
@@ -32,7 +34,7 @@
       "position": "Senior Machine Learning Engineer (ended due to strategic branch closure)",
       "text_items": [
         "Implemented algorithms for large-scale community detection in transaction graphs and computed graph embeddings across the client's full user base of 35M+ users.",
-        "Extended the client's boosted decision tree-based fraud detection pipeline to automatically compute graph-derived features in a scalable manner, resulting in a reduction of up to 7\\% in the false-positive rate on test data."
+        "Extended the client's boosted decision tree-based fraud detection pipeline (XGBoost) to automatically compute graph-derived features in a scalable manner, resulting in a reduction of up to 7\\% in the false-positive rate on test data."
       ]
     },
     {
@@ -42,12 +44,12 @@
       "text_items": [
         "Delivered AI, analytics, and financial-risk engagements across banking, compliance, blockchain, and energy-market use cases, combining hands-on machine learning engineering with client-facing advisory work, requirements translation, and stakeholder management.",
         "Co-led early GenAI Incubator initiatives, designing proof-of-concept RAG-based LLM prototypes and contributing technical expertise across NLP, graph machine learning, and compliance analytics use cases.",
-        "Built a reproducible benchmarking framework for deep learning-based diarization and speech enhancement, enabling a large Swiss bank's compliance department to quantitatively compare models for monitoring and surveillance use cases.",
+        "Built a reproducible benchmarking framework for deep learning-based diarization and speech enhancement, enabling a large Swiss bank's compliance department to quantitatively compare models for monitoring and surveillance use cases (PyTorch, Transformers, scikit-learn).",
         "Modernized legacy R-based credit risk analytics by developing Python interfaces that enabled macro-sensitivity analysis of expected credit loss across a global portfolio.",
         "Introduced software engineering best practices across client and internal engagements, improving version control, testing, project tracking, accountability, and maintainability.",
-        "Facilitated communication with stakeholders of varied seniority during a critical credit risk reporting project in the merger of two global systemically important banks.",
+        "Facilitated communication with stakeholders during a critical credit risk reporting project in the merger of two global systemically important banks.",
         "Led internal AI enablement through Deloitte North \\& South Europe-wide sessions on NLP and graph machine learning, a Zurich machine learning community of practice, and mentoring of junior team members and peers.",
-        "Contributed to business development for AI in energy trading by shaping technical pitch content and taking part in client pitch sessions."
+        "Contributed to successful AI business development in energy trading by shaping technical pitch content and presenting deep-learning expertise in in-person client pitch sessions, translating doctoral research on wind energy into client-facing advisory material."
       ]
     },
     {
@@ -55,7 +57,7 @@
       "duration": "Sep 2016 -- Nov 2021",
       "position": "Ph.D. Candidate/Research Assistant",
       "text_items": [
-        "Performed research on probabilistic ML for structural health monitoring and predictive maintenance of wind energy infrastructure (Python, TensorFlow, graph machine learning, conditional VAEs).",
+        "Performed research on probabilistic ML for time-series and graph-structured data, applied to structural health monitoring and predictive maintenance of wind energy infrastructure (Python, TensorFlow, graph machine learning, conditional VAEs).",
         "Implemented a message-passing GNN library (\\url{https://github.com/mylonasc/tf-gnns/}).",
         "Engaged in industrial collaborations (raw data curation, deep learning for remaining useful life prediction, wind farm data processing).",
         "Performed large-scale Monte-Carlo simulations (Bash, cluster computing, typical volumes processed 200GB to 2TB).",
@@ -67,7 +69,7 @@
       "duration": "Dec 2015 -- Sep 2016",
       "position": "Research Assistant",
       "text_items": [
-        "Contributed to the popular computational statistics software UQLab by implementing uncertainty quantification and sensitivity analysis algorithms.",
+        "Contributed to the computational statistics and uncertainty quantification software UQLab by implementing sensitivity analysis algorithms and regularized regression for high-dimensional bases, including low-rank tensor and polynomial chaos methods with orthogonal polynomials (MATLAB).",
         "Developed a web-based user interface for sensitivity and regression analysis (PHP, JavaScript, MATLAB)."
       ]
     },
