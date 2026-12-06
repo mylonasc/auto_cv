@@ -157,9 +157,16 @@ def test_import_is_an_independent_draft_preserving_all_static_bytes(source, id):
     assert sections[2].page_break_before is False
     assert [entry.institution for entry in sections[2].entries] == ['ETH Zurich', 'ETH Zurich']
     assert sections[2].entries[0].details == ['Advisor: Prof. Eleni Chatzi']
-    assert [(group.name, group.rating) for group in sections[3].groups] == [
-        ('Programming', 6), ('Languages', 4),
-        ('Other software {development} {skills}', None), ('Deep Learning', None)]
+    if id == 'template2':
+        # Unified dense-starter layout: regular-font dates, italic degrees, no dot ratings.
+        assert [entry.dates for entry in sections[2].entries] == ['Sep 2016 -- Sep 2021', 'Sep 2012 -- Sep 2015']
+        assert all('textsc' not in entry.degree and 'textit' in entry.degree for entry in sections[2].entries)
+        assert [(group.name, group.rating) for group in sections[3].groups] == [
+            ('Languages', None), ('Tools \\& Domains', None), ('Deep Learning', None)]
+    else:
+        assert [(group.name, group.rating) for group in sections[3].groups] == [
+            ('Programming', 6), ('Languages', 4),
+            ('Other software {development} {skills}', None), ('Deep Learning', None)]
     assert [group.title for group in sections[4].groups] == [
         'Teaching assistant roles', 'Other academic engagements', 'Distinctions and certificates']
     assert sum(len(group.items) for group in sections[4].groups) == 7

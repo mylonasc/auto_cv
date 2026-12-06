@@ -20,7 +20,7 @@ from .template_registry import TemplateError, parse_template_definitions
 
 BUILTINS = {
     "default_cv": ("assets/latex_cv_template_v0.tex", "76de645ffef03ce12b570d6c7eda42ce23628ac444c3de3861fd2184acb2722a"),
-    "template2": ("assets/latex_cv_template_v2.tex", "1df336f9932f2d027d024160c166e79f252ae72dfec9d7177e128436beff5e8b"),
+    "template2": ("assets/latex_cv_template_v2.tex", "63d6c707102b8e494d7bdafee80b3e8a853ce7e9d5fac51a0d37fa78e63de921"),
 }
 
 

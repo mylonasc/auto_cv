@@ -14,6 +14,19 @@
 }
 \RequirePackage{tabularx}
 
+% Education entries share the work-experience grid: flush-left institution,
+% right-aligned regular-font dates, degree and details below. Overrides the
+% base narrow-date-column layout, whose small-caps date column caused the
+% grid switch between Experience and Education.
+\renewenvironment{myrSubsectionEmpty2}[3]{
+  \vspace{3pt}
+  \noindent
+  \begin{tabularx}{\linewidth}{@{}X r@{}}
+    {\bfseries #1} & {#2} \\[0.2em]
+  \end{tabularx}
+  #3\par\vspace{3pt}
+}{}
+
 \renewenvironment{myrSubsection}[3]{
   \vspace{3pt}  % Between job entries: reduced from 16pt
   \noindent
