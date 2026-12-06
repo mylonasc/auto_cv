@@ -98,6 +98,7 @@ XeLaTeX and `poppler-utils` (`pdftotext`, `pdftoppm`); it fails loudly if they
 are missing. Only synthetic content and temporary storage:
 
 ```sh
+mkdir -p /tmp/opencode
 datastore=$(mktemp -d /tmp/opencode/auto_cv_visual.XXXXXX)
 AUTO_CV_DATA_ROOT="$datastore" .venv/bin/python -m pytest -q visual_tests/
 ```

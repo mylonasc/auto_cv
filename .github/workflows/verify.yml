@@ -31,4 +31,5 @@ jobs:
           texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra texlive-pictures
           texlive-luatex poppler-utils
       - run: python -m pip install -e '.[test]'
-      - run: datastore=$(mktemp -d) && AUTO_CV_DATA_ROOT="$datastore" python -m pytest -q visual_tests/
+      - run: mkdir -p /tmp/opencode && datastore=$(mktemp -d /tmp/opencode/auto_cv_visual.XXXXXX) &&
+          AUTO_CV_DATA_ROOT="$datastore" python -m pytest -q visual_tests/
