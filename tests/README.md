@@ -104,7 +104,11 @@ AUTO_CV_DATA_ROOT="$datastore" .venv/bin/python -m pytest -q visual_tests/
 
 Review artifacts (PDF, page PNGs, transcript, `quality.json`) are left under
 `$datastore/visual/<starter>/`. These are functional render/overlap checks with
-human-review images, not pixel-perfect visual acceptance.
+human-review images, not pixel-perfect visual acceptance. Template rendering
+work is not complete until this suite is green: the overlap scan and the
+structured/legacy word-parity check have caught entry collisions and table
+restructures that unit tests cannot see. CI runs the same suite in the
+`visual` job.
 
 `npm run test:visual` (from `frontend/auto-cv-customizer`) drives Template
 Studio in Chromium against a real backend on `127.0.0.1:8005` (the Vite proxy

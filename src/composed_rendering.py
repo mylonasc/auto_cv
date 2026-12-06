@@ -50,7 +50,7 @@ def prepare_composed(document, package: TemplatePackage, *, include_scoring_comm
                     'institution': layout.text(entry.institution), 'dates': layout.text(entry.dates),
                     'degree': layout.text(entry.degree),
                     'details': ''.join('\n      \\newline\n      ' + layout.text(line) for line in entry.details)}))
-            inner = layout.fragment('education', {'entries': '\n\\vspace{-0.65cm}\n'.join(rendered)})
+            inner = layout.fragment('education', {'entries': '\n\\vspace{0.1cm}\n'.join(rendered)})
             body = layout.fragment('section', {'title': title, 'body': inner})
         elif section.kind == 'skills':
             rated, plain = [], []

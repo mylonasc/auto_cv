@@ -20,7 +20,7 @@ from .template_registry import TemplateError, parse_template_definitions
 
 BUILTINS = {
     "default_cv": ("assets/latex_cv_template_v0.tex", "76de645ffef03ce12b570d6c7eda42ce23628ac444c3de3861fd2184acb2722a"),
-    "template2": ("assets/latex_cv_template_v2.tex", "63d6c707102b8e494d7bdafee80b3e8a853ce7e9d5fac51a0d37fa78e63de921"),
+    "template2": ("assets/latex_cv_template_v2.tex", "4485da449734766a858ef6537a9d0aa2fb1bc46c654a3b4ac8409916e1fc622e"),
 }
 
 
@@ -109,6 +109,11 @@ def import_builtin_template(cv: CVData, *, root: Path, new_template_id: str, nam
         'fragments/statement.tex': source[statement_start:statement_end].replace('{About}', '{<title>}', 1),
     }
     layout = {key: read(value).decode('utf-8') for key, value in definition.layout.model_dump().items()}
+    # The dense starter uses wider label columns so short labels ("Tools &
+    # Domains") do not wrap; the classic starter keeps its historical grid so
+    # its composed and legacy renders keep matching word for word.
+    plain_spec = ('p{0.22\\linewidth}  p{0.70\\linewidth}' if id == 'template2'
+                  else 'p{0.2\\linewidth}  p{0.76\\linewidth} ')
     files.update({
         'fragments/experience.tex': source[statement_end:experience_start] + layout['section'],
         'fragments/section.tex': layout['section'].replace('<roles>', '<body>'),
@@ -126,7 +131,7 @@ def import_builtin_template(cv: CVData, *, root: Path, new_template_id: str, nam
         'fragments/skills.tex': '<content>\n\\vspace{-10.0pt}',
         'fragments/skill_rated_table.tex': '\\begin{tabular}{p{0.18\\linewidth}  p{0.24\\linewidth}  @{\\hspace{4ex}} p{0.50\\linewidth}}\n<rows>\\end{tabular}',
         'fragments/skill_rated.tex': '   \\bf{<name>}&  <items> & <dots> \\\\',
-        'fragments/skill_plain.tex': '\\begin{tabular}{p{0.2\\linewidth}  p{0.76\\linewidth} }\n     {\\bf <name> } & <items> \\\\\n      \\,\n   \\end{tabular}',
+        'fragments/skill_plain.tex': ('\\begin{tabular}{' + plain_spec + '}\n     {\\bf <name> } & <items> \\\\\n      \\,\n   \\end{tabular}'),
         'fragments/item_groups.tex': '<entries>',
         'fragments/item_group.tex': '\\begin{rSubsection}{{\\,\\,\\,<title>}}{}{}{}\n<items>\\end{rSubsection}',
     })

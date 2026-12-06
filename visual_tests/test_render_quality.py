@@ -123,6 +123,65 @@ def test_wide_starter_bullets_start_left_of_classic(tmp_path, monkeypatch):
     print(f"\nfirst-bullet xMin: classic={xmin['default_cv']:.1f}pt wide={xmin['template2']:.1f}pt")
 
 
+def test_dense_starter_education_entries_do_not_overlap(tmp_path, monkeypatch):
+    """Regression: the unified education grid must not overprint entries.
+
+    Renders template2 through both the composed Studio path and the legacy
+    static path, then scans the education band for intersecting word boxes.
+    A too-tight entry separator once dragged the second institution row onto
+    the first advisor line; the generic overlap scan cannot name the section,
+    so this test scopes the check and reports it explicitly.
+    """
+    from src.composed_rendering import prepare_composed
+    from src.documents import FullCVDocument
+    from src.pdf_quality import find_overlaps, parse_word_pages
+    from src.rendering import materialize_resources
+
+    datastore = Path(os.environ.get("AUTO_CV_DATA_ROOT", tmp_path / "data"))
+    monkeypatch.setenv("AUTO_CV_DATA_ROOT", str(datastore))
+    variants = {}
+    source = representative_cv("template2")
+    draft = import_builtin_template(source.model_copy(deep=True), root=ROOT,
+                                    new_template_id="visual", name="Visual")
+    variants["composed"] = prepare_composed(FullCVDocument.from_cv(draft.cv), draft.package)
+    legacy_cv = source.model_copy(deep=True)
+    assert legacy_cv.document is None and legacy_cv.cv_template.revision is None
+    variants["legacy"] = FullCVDocument.from_cv(legacy_cv).prepare_latex()
+    rendered_pages = {}
+    for variant, prepared in variants.items():
+        with tempfile.TemporaryDirectory(prefix="auto_cv_visual_", dir="/tmp/opencode") as folder:
+            folder = Path(folder)
+            (folder / "temp.tex").write_text(prepared.latex)
+            materialize_resources(prepared.resources, folder)
+            subprocess.run(["xelatex", "-no-shell-escape", "-file-line-error",
+                            "-interaction=nonstopmode", "-halt-on-error",
+                            "-output-directory", str(folder), "temp.tex"],
+                           capture_output=True, cwd=folder, check=True, timeout=120)
+            pages, _sizes = parse_word_pages(bbox_xml(folder / "temp.pdf"))
+            rendered_pages[variant] = pages
+    for variant, pages in rendered_pages.items():
+        words = [word for page in pages for word in page]
+        texts = [word.text for word in words]
+        start = texts.index("Education")
+        end = texts.index("Technical", start)
+        band = words[start:end]
+        assert len(band) > 10, f"{variant}: education band too small to scan"
+        overlaps, _total = find_overlaps([band])
+        assert overlaps == (), f"{variant}: education entries overlap: {overlaps[:3]}"
+        lines: list[list] = []
+        for word in sorted(band, key=lambda item: (item.y_min + item.y_max) / 2):
+            center = (word.y_min + word.y_max) / 2
+            if lines and abs(center - lines[-1][0]) <= 2.0:
+                lines[-1][1].append(word)
+                lines[-1][0] = sum((item.y_min + item.y_max) / 2 for item in lines[-1][1]) / len(lines[-1][1])
+            else:
+                lines.append([center, [word]])
+        tops = sorted(min(word.y_min for word in line) for _, line in lines)
+        gaps = [later - earlier for earlier, later in zip(tops, tops[1:])]
+        assert gaps and min(gaps) > 3.0, f"{variant}: education lines collide: min gap {min(gaps) if gaps else None}"
+    print("\n[template2] education band overlap-free on composed and legacy paths")
+
+
 def _ordered_words(pdf: Path) -> list[str]:
     import xml.etree.ElementTree as ET
     root = ET.fromstring(bbox_xml(pdf))
