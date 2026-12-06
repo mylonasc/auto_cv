@@ -2,7 +2,7 @@ name: Deterministic verification
 on: [push, pull_request]
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.59.1 has no 26.04 browser build; keep CI off ubuntu-latest drift
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -97,7 +97,9 @@ subprocess probes verify installed command imports from unrelated directories.
 They forbid network/process calls and runtime reads/writes inside the probe.
 `test:cv` intercepts every API/external request; do not replace it with the old
 live-backend `test:e2e` suite against normal data. CI defines the same checks in
-`.github/workflows/verify.yml`; local checks are not evidence of a remote CI run.
+`.github/workflows/verify.yml` (pinned to `ubuntu-24.04`, which the Playwright
+1.59.1 Chromium build supports; `ubuntu-latest` has moved to 26.04 and fails
+browser installation); local checks are not evidence of a remote CI run.
 
 Live providers, real XeLaTeX, exporter delivery and building/running Docker images
 are separate explicit integration checks. This refactor verified Compose syntax
