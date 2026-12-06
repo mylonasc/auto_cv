@@ -26,6 +26,8 @@ from src.domain import CVData, CandidateMetadata, CVTemplateData, ExperienceSect
 from src.render_pipeline import render_draft
 from src.pdf_quality import build_report, parse_word_pages
 from src.template_import import import_builtin_template
+from src.documents import FullCVDocument
+from src.tex_compiler import compile_latex_with_transcript
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = [("default_cv", "Classic narrow work-experience rows"),
@@ -63,33 +65,40 @@ def first_bullet_xmin(xml: str) -> float:
 
 
 @pytest.mark.parametrize("template_id,label", RUNS)
-def test_starter_compiles_clean_boxes_and_records_quality(template_id, label, tmp_path, monkeypatch):
+@pytest.mark.parametrize("variant", ["composed", "legacy"])
+def test_starter_compiles_clean_boxes_and_records_quality(template_id, label, variant, tmp_path, monkeypatch):
     datastore = Path(os.environ.get("AUTO_CV_DATA_ROOT", tmp_path / "data"))
     monkeypatch.setenv("AUTO_CV_DATA_ROOT", str(datastore))
-    out = datastore / "visual" / template_id
+    out = datastore / "visual" / template_id / variant
     out.mkdir(parents=True, exist_ok=True)
 
     source = representative_cv(template_id)
     source.document = None
-    imported = import_builtin_template(source, root=ROOT, new_template_id="visual", name="Visual")
-    composed = imported.cv.model_copy(deep=True)
-    composed.document.sections.insert(
-        1, EntryListSection(kind="entries", id="projects", title="Personal projects",
-                            entries=[ProjectEntry(id="p1", name="Renderer probe",
-                                                  technologies=["Python", "LaTeX"],
-                                                  bullets=["Wrapped bullet for the entries fragment."])]))
-    rendered = render_draft(composed, imported.package, timeout=120)
+    if variant == "composed":
+        imported = import_builtin_template(source, root=ROOT, new_template_id="visual", name="Visual")
+        composed = imported.cv.model_copy(deep=True)
+        composed.document.sections.insert(
+            1, EntryListSection(kind="entries", id="projects", title="Personal projects",
+                                entries=[ProjectEntry(id="p1", name="Renderer probe",
+                                                      technologies=["Python", "LaTeX"],
+                                                      bullets=["Wrapped bullet for the entries fragment."])]))
+        rendered = render_draft(composed, imported.package, timeout=120)
+        content, transcript, latex, identity = rendered.pdf_bytes, rendered.transcript, rendered.latex, rendered.input_id
+    else:
+        prepared = FullCVDocument.from_cv(source).prepare_latex()
+        content, transcript = compile_latex_with_transcript(prepared.latex, prepared.resources, timeout=120)
+        latex, identity = prepared.latex, prepared.manifest.latex_sha256
     pdf = out / "cv.pdf"
-    pdf.write_bytes(rendered.pdf_bytes)
-    (out / "assembled.tex").write_text(rendered.latex, encoding="utf-8")
-    (out / "transcript.txt").write_text(rendered.transcript, encoding="utf-8")
+    pdf.write_bytes(content)
+    (out / "assembled.tex").write_text(latex, encoding="utf-8")
+    (out / "transcript.txt").write_text(transcript, encoding="utf-8")
     subprocess.run(["pdftoppm", "-png", "-r", "80", str(pdf), str(out / "page")],
                    check=True, timeout=60)
 
     xml = bbox_xml(pdf)
-    report = build_report(rendered.input_id, rendered.transcript, xml)
+    report = build_report(identity, transcript, xml)
     (out / "quality.json").write_text(json.dumps({
-        "starter": template_id, "label": label, "input_id": report.input_id,
+        "starter": template_id, "label": label, "variant": variant, "input_id": report.input_id,
         "pages": report.pages, "words": report.words,
         "overfull_count": report.overfull_count,
         "overfulls": [item.__dict__ for item in report.overfulls],
@@ -99,7 +108,7 @@ def test_starter_compiles_clean_boxes_and_records_quality(template_id, label, tm
     }, indent=2), encoding="utf-8")
 
     assert report.pages >= 1 and report.words > 100
-    assert report.overlaps == (), f"{template_id} word boxes overlap: {report.overlaps[:3]}"
+    assert report.overlaps == (), f"{template_id}/{variant} word boxes overlap: {report.overlaps[:3]}"
     assert report.outside_page == (), f"{template_id} words escaped the page: {report.outside_page[:3]}"
     hard_missing = [item for item in report.missing_glyphs if item.startswith('Missing character')]
     assert hard_missing == [], f"{template_id} glyphs missing from the PDF: {hard_missing[:3]}"
@@ -161,6 +170,13 @@ def test_dense_starter_education_entries_do_not_overlap(tmp_path, monkeypatch):
             rendered_pages[variant] = pages
     for variant, pages in rendered_pages.items():
         words = [word for page in pages for word in page]
+        # Include the following heading: the old education-only band excluded
+        # exactly the cross-section collision reported by the user.
+        advisor = next(word for word in words if word.text == 'Hiptmair')
+        heading = next(word for word in words if word.text == 'Technical')
+        assert heading.page > advisor.page or (
+            heading.page == advisor.page and heading.y_min - advisor.y_max >= 6.0
+        ), f"{variant}: Technical Strengths heading overlaps/crowds the final Education line"
         texts = [word.text for word in words]
         start = texts.index("Education")
         end = texts.index("Technical", start)

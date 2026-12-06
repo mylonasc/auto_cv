@@ -104,17 +104,27 @@ AUTO_CV_DATA_ROOT="$datastore" .venv/bin/python -m pytest -q visual_tests/
 ```
 
 Review artifacts (PDF, page PNGs, transcript, `quality.json`) are left under
-`$datastore/visual/<starter>/`. These are functional render/overlap checks with
+`$datastore/visual/<starter>/<legacy-or-composed>/`. Both rendering paths are
+checked over the entire PDF, including the gap from the last education detail
+to the Technical Strengths heading. These are functional render/overlap checks with
 human-review images, not pixel-perfect visual acceptance. Template rendering
 work is not complete until this suite is green: the overlap scan and the
 structured/legacy word-parity check have caught entry collisions and table
 restructures that unit tests cannot see. CI runs the same suite in the
 `visual` job.
 
-`npm run test:visual` (from `frontend/auto-cv-customizer`) drives Template
-Studio in Chromium against a real backend on `127.0.0.1:8005` (the Vite proxy
-target) backed by a temporary data root. Start the backend first as documented
-in `frontend/auto-cv-customizer/playwright.visual.config.ts`, then run the
-command. It loads each starter through the UI, previews, checks the layout
-report for zero overlaps/outside-page words, and attaches the compiled PDFs to
-the Playwright report. Not part of `test:cv`, which stays fully API-mocked.
+`npm run test:visual` (from `frontend/auto-cv-customizer`) owns a real backend
+on `127.0.0.1:8019` and a Vite server on `127.0.0.1:5189`; do **not** start a
+normal backend for it. `visual_tests.browser_backend` creates a temporary data
+root, seeds synthetic completed jobs, forbids model construction, and cleans up
+only its own temporary files at shutdown. Existing servers are never reused;
+a busy test port fails the run. It uses the root `.venv/bin/python` if present,
+otherwise `python`; override with `AUTO_CV_VISUAL_PYTHON` if needed.
+
+Chromium loads both Studio starters and renders short and multipage legacy CVs
+from History → working copy → Render → Preview, using the real HTTP, artifact
+and XeLaTeX paths. The tests check the PDF's Education/Technical Strengths gap
+and inspect rasterized output in Chromium, retaining PDFs, page PNGs, browser
+screenshots, and boundary geometry in `test-results/visual/` for review. This
+suite also runs in CI's `visual` job with uploaded review artifacts. It is not
+part of `test:cv`, which stays fully API-mocked.
