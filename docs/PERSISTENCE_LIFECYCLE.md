@@ -5,7 +5,8 @@ lifespan constructs `ApplicationServices` using `StoragePaths.from_env()` or
 explicit paths. Services accept concrete repository instances, a processor
 factory and a runner factory. Each app owns its configuration, cache, repositories
 and execution handles; importing domain/services does not initialize stores.
-`main:app` remains the supported Uvicorn adapter.
+`server_application.backend.main:app` is the canonical Uvicorn adapter after
+RFK-10's package migration; no backend directory import alias is needed.
 
 ## JSON ownership and concurrency
 

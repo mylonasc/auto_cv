@@ -48,7 +48,7 @@ live in `src/types/view.ts`; `src/services/mappers.ts` contains pure mappings.
 After changing schemas, regenerate the committed types and run:
 
 ```sh
-.venv/bin/python -B tools/generate_api_types.py --check
+.venv/bin/python -B -m tools.generate_api_types --check
 .venv/bin/python -m pytest -q
 # From frontend/auto-cv-customizer (Node 24 was used for verification):
 npm run test:unit

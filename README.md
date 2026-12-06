@@ -21,7 +21,7 @@ The easiest way to run the entire application (frontend + backend) is using Dock
 
 1. **Clone the repository** (if not already done):
    ```bash
-   git clone <repository-url>
+    git clone https://github.com/mylonasc/auto_cv.git
    cd auto_cv
    ```
 
@@ -59,7 +59,7 @@ docker-compose --profile with-ollama up -d
 
 Then pull a model:
 ```bash
-docker exec auto-cv-ollama ollama pull llama3
+docker exec auto-cv-ollama ollama pull gemma4:31b
 ```
 
 **Note:** If you want to use an Ollama server already running on your host machine, please refer to [DOCKER-README.md](DOCKER-README.md) for configuration instructions.
@@ -68,32 +68,26 @@ docker exec auto-cv-ollama ollama pull llama3
 
 ### Backend Setup
 
-1. **Navigate to the backend directory**:
-   ```bash
-   cd server_application/backend
-   ```
+From the checkout root, with Python 3.12 or newer:
 
-2. **Create a virtual environment** (recommended):
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[test]'
+python -m uvicorn server_application.backend.main:app --host 0.0.0.0 --port 8005
+```
 
-3. **Install dependencies**:
-   ```bash
-   pip install -r ../../requirements.txt
-   ```
+The installed `auto-cv-api` command starts the same app. Do not change into the
+backend directory or add it to `PYTHONPATH`. An editable checkout is the supported
+installation: templates/config/assets stay in that checkout rather than being
+silently copied into a second content store. Installed commands work from another
+directory; CLI input/output arguments remain relative to the caller when given as
+relative paths.
 
-4. **Set environment variables** (optional):
-   ```bash
-   export CV_CUSTOMIZER_ROOT=/home/charilaos/Workspace/auto_cv
-   export GEMINI_API_KEY=your_api_key_here
-   ```
-
-5. **Start the backend server**:
-   ```bash
-   uvicorn main:app --host 0.0.0.0 --port 8005
-   ```
+`CV_CUSTOMIZER_ROOT` defaults to the installed checkout; an override must be an
+absolute path. `AUTO_CV_DATA_ROOT` defaults to its `data/`; relative overrides are
+checkout-relative, not CWD-relative. Set `GEMINI_API_KEY`/`OLLAMA_HOST` as needed.
+See [package, startup and compatibility rules](docs/PACKAGES_AND_VERIFICATION.md).
 
    The backend API will be available at http://localhost:8005
 
@@ -104,7 +98,7 @@ docker exec auto-cv-ollama ollama pull llama3
    cd frontend/auto-cv-customizer
    ```
 
-2. **Install dependencies**:
+2. **Install dependencies** (Node 24):
    ```bash
    npm install
    ```
@@ -131,7 +125,8 @@ For getting a Gemini API key one needs to:
 1. Create a GCP project (if it does not exist already) [console.google.com](console.google.com)
 2. Create an API key [here](https://aistudio.google.com/app/apikey)
 
-You can set the API key via environment variable (`GEMINI_API_KEY`) or via config file at `/home/charilaos/secrets/gemini_api_key.txt`.
+Prefer the `GEMINI_API_KEY` environment variable. Legacy `config/google_config.yaml`
+key-file configuration is retained; relative key-file paths are checkout-relative.
 
 ## Ollama Context Window
 
@@ -157,16 +152,16 @@ Or by defining and setting a new model file.
 ## Running with OpenTelemetry Tracing
 
 It may be helpful to use OpenTelemetry to get statistics about the runtimes, the errors, and intermediate outputs from the chains run.
-There is an automatically instrumented script at `tools/autocv-otel.py` you can use for that.
+The `auto-cv-otel` command wraps the same CLI, with exporter setup only during execution.
 
 Install the OpenTelemetry dependencies:
 ```bash
-pip install -r requirements-otel.txt
+python -m pip install -e '.[telemetry]'
 ```
 
 Then run with:
 ```bash
-python tools/autocv-otel.py \
+auto-cv-otel \
   --candidate-json data/cv_section_data/charilaos_mylonas/master.json \
   --job-posting job_post.txt \
   --skip-cover-letter
@@ -177,7 +172,7 @@ python tools/autocv-otel.py \
 To run the script-based CV generation flow directly:
 
 ```bash
-python tools/autocv.py \
+auto-cv \
   --candidate-json data/cv_section_data/charilaos_mylonas/master.json \
   --job-posting job_post.txt \
   --skip-cover-letter
@@ -186,7 +181,7 @@ python tools/autocv.py \
 Full argument example:
 
 ```bash
-python tools/autocv.py \
+auto-cv \
   --candidate-json data/cv_section_data/charilaos_mylonas/master.json \
   --job-posting job_postings_text/Google_GNNs_Apr30-2026.txt \
   --candidate-id charilaos_mylonas \
@@ -206,7 +201,7 @@ python tools/autocv.py \
 Fast local preset (Ollama):
 
 ```bash
-python tools/autocv.py \
+auto-cv \
   --candidate-json data/cv_section_data/charilaos_mylonas/master.json \
   --job-posting job_postings_text/Google_GNNs_Apr30-2026.txt \
   --analysis-provider ollama \
@@ -220,7 +215,7 @@ python tools/autocv.py \
 High-quality cloud preset (Google):
 
 ```bash
-python tools/autocv.py \
+auto-cv \
   --candidate-json data/cv_section_data/charilaos_mylonas/master.json \
   --job-posting job_postings_text/Google_GNNs_Apr30-2026.txt \
   --analysis-provider google \
@@ -234,7 +229,7 @@ python tools/autocv.py \
 Select template 2 from registry:
 
 ```bash
-python tools/autocv.py \
+auto-cv \
   --candidate-json data/cv_section_data/charilaos_mylonas/master.json \
   --job-posting job_postings_text/Meta_151125.txt \
   --cv-template-id template2
@@ -269,7 +264,7 @@ See [CV schema and migration/recovery rules](docs/CV_SCHEMA.md).
 
 For PDF rendering, the following LaTeX packages are needed:
 ```bash
-sudo apt-get install texlive latex-xelatex
+sudo apt-get install texlive texlive-xetex
 # Then install additional packages:
 tlmgr install fontawesome academicons
 ```
@@ -285,7 +280,7 @@ Or use the provided install script:
 auto_cv/
 ├── server_application/backend/  # FastAPI backend
 ├── frontend/auto-cv-customizer/ # React frontend
-├── src/                         # Core CV processing logic
+├── src/                         # Domain, posting/scoring, selection, documents/rendering, storage
 ├── data/                        # Runtime data (cv_section_data, artifacts, cache, jobs)
 ├── tools/                       # CLI/script workflows (autocv, otel)
 ├── research/                    # Notebooks and exploratory analyses
@@ -293,5 +288,23 @@ auto_cv/
 ├── docker-compose.yml           # Docker Compose setup
 ├── Dockerfile.backend           # Backend Dockerfile
 ├── Dockerfile.frontend          # Frontend Dockerfile
-└── requirements.txt             # Python dependencies
+├── pyproject.toml               # Installed packages/commands/extras
+└── requirements.txt             # Canonical runtime dependencies
 ```
+
+## Verification
+
+```sh
+python -m pytest -q
+python -B -m tools.generate_api_types --check
+cd frontend/auto-cv-customizer
+npm run test:unit
+npm run test:cv
+npm run build
+npm run lint
+```
+
+Backend and `test:cv` browser checks are isolated from normal user data and use
+fake model/PDF boundaries. Install Playwright Chromium explicitly before browser
+checks (`npx playwright install chromium`). Live provider/XeLaTeX smoke checks are
+separate opt-in operations: [tests/README.md](tests/README.md).

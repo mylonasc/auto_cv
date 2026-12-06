@@ -60,3 +60,20 @@ data/assets files were preserved by the RFK-09 safety verification.
 
 RFK-10 remains open. Retention is the default; any removal requires specific
 evidence, scope rationale and review, not an extension-based cleanup command.
+
+## RFK-10 delivery review
+
+The findings above record the pre-cleanup state. Package/import/dependency and
+focused-module cleanup is implemented in `60b8313`; see
+[PACKAGES_AND_VERIFICATION.md](PACKAGES_AND_VERIFICATION.md) for active ownership.
+The historical frontend scaffold, inactive YAML defaults, candidate assets,
+runtime directories and nine untracked drafts were deliberately **retained**, not
+deleted to make the tree appear clean. Utility modules became small public import
+adapters; only their superseded implementation bodies/placeholder docstrings were
+removed after production regression coverage passed.
+
+A pre-existing nested `server_application/backend/.venv/` was also discovered
+during source checks. It is retained and excluded from code-boundary scans, not
+mistaken for application source or recursively deleted. Docker build-context
+filters exclude environments/runtime/private candidate records without removing
+local files. Active generated API source remains schema-checked and retained.

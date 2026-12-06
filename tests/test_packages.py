@@ -49,6 +49,9 @@ def test_dependency_metadata_and_docker_have_one_runtime_source():
     assert '"server_application.backend.main:app"' in docker
     assert 'WORKDIR /app/server_application/backend' not in docker
     assert 'backend_requirements.txt' not in docker
+    ignored = (ROOT / '.dockerignore').read_text().splitlines()
+    assert '**/assets/' not in ignored
+    assert 'data/' in ignored and '.env' in ignored
 
 
 @pytest.mark.parametrize('entry', ['cli', 'types', 'api', 'telemetry_import'])
@@ -126,3 +129,14 @@ def test_relative_checkout_root_is_rejected_instead_of_depending_on_cwd(monkeypa
     monkeypatch.setenv('CV_CUSTOMIZER_ROOT', 'ambiguous-checkout')
     with pytest.raises(ValueError, match='absolute checkout'):
         project_root()
+
+
+def test_legacy_key_file_uses_checkout_paths_without_logging_configuration(monkeypatch, tmp_path, capsys):
+    from src.models import _gemini_api_key_setup
+    monkeypatch.delenv('GEMINI_API_KEY', raising=False)
+    monkeypatch.setenv('CV_CUSTOMIZER_ROOT', str(tmp_path))
+    (tmp_path / 'config').mkdir()
+    (tmp_path / 'config/google_config.yaml').write_text('gemini_api_key_path: key.txt\n')
+    (tmp_path / 'key.txt').write_text('fake-key\n')
+    assert _gemini_api_key_setup() == 'fake-key'
+    assert capsys.readouterr().out == ''
