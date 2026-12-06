@@ -655,19 +655,56 @@ The former Vite lint errors were already resolved by RFK-09.
 
 Acceptance criteria:
 
-- [ ] Python modules are grouped by responsibility rather than catch-all utils;
+- [x] Python modules are grouped by responsibility rather than catch-all utils;
   supported entry points work without ad hoc `sys.path` edits or CWD assumptions.
-- [ ] The active frontend/backend/core layout and commands are documented;
+- [x] The active frontend/backend/core layout and commands are documented;
   dependency declarations are consistent and placeholder docstrings are replaced
   with meaningful contracts or removed.
-- [ ] Obsolete frontend/code/assets/generated files are inventoried. Removal is
+- [x] Obsolete frontend/code/assets/generated files are inventoried. Removal is
   justified and reviewed; user CV data/artifacts are not silently discarded.
-- [ ] Docker and manual/CLI startup use the same configuration/path rules.
-- [ ] Isolated backend tests, frontend unit/component/E2E tests, build, and lint
+- [x] Docker and manual/CLI startup use the same configuration/path rules.
+- [x] Isolated backend tests, frontend unit/component/E2E tests, build, and lint
   pass with reproducible commands. An optional live CV render smoke test is
   documented separately from deterministic CI.
-- [ ] All linked RFK acceptance criteria are verified and this document reflects
+- [x] All linked RFK acceptance criteria are verified and this document reflects
   the delivered architecture, known limitations, and any remaining follow-ups.
+
+Verification evidence (on `enhancement/epic-refactor`, CI green):
+
+- Focused `src` modules own each responsibility (`pipeline`, `config`,
+  `artifacts`, `storage`, `paths`, `rendering`, `documents`, `posting`,
+  `scoring`, `cache`, template modules); `src/utils.py` and
+  `src/utils_cross_analysis.py` are 10-line public import adapters, and a
+  scan of application code finds no `sys.path`/`os.chdir`/`os.getcwd`
+  workarounds. Installed commands (`auto-cv`, `auto-cv-otel`, `auto-cv-api`,
+  `auto-cv-types`) work from an unrelated CWD without `PYTHONPATH`.
+- `255f3c1` documents the layout/commands/paths in
+  [PACKAGES_AND_VERIFICATION.md](docs/PACKAGES_AND_VERIFICATION.md);
+  `requirements.txt` is the single runtime source (pyproject reads it; the
+  backend requirements file delegates with `-r`); `pip check` is clean; no
+  TODO/placeholder docstrings remain in application code.
+- Branch deletion audit finds exactly 10 removed files, all obsolete
+  scaffold or superseded entries (`app.py`, `analysis_engine_ui.py`,
+  `main_alt.py`, default Vite CSS/assets, one root-level binary photo whose
+  submissions copy stays tracked). All 29 tracked CV/submission/working-copy
+  files, candidate assets, templates and the nested backend `.venv` are
+  retained; new local runtime outputs are gitignored (`48c79d6`), never
+  deleted.
+- `Dockerfile.backend` and compose use the same checkout-relative rules as
+  manual/CLI startup (`WORKDIR /app`, root requirements, editable install,
+  `CV_CUSTOMIZER_ROOT=/app`, `AUTO_CV_DATA_ROOT=/app/data`, canonical
+  `server_application.backend.main:app`); `docker compose config --quiet`
+  passes. Building/running images was not performed (recorded limitation).
+- **304 backend tests passed**, API type-drift check matches, **41 frontend
+  unit + 25 API-isolated Chromium checks passed**, frontend build and full
+  lint pass, locally and in CI (run `47684582673`, pinned to `ubuntu-24.04`
+  in `9f9ea82` after `ubuntu-latest`/26.04 broke Playwright 1.59.1 browser
+  installation). Live providers, real XeLaTeX, exporter delivery and image
+  execution remain explicit opt-in integration checks per `tests/README.md`.
+- RFK-01 through RFK-09 criteria are checked above with delivery evidence.
+  Remaining follow-ups live outside this task: deployment trust/security
+  (#16) and the Template Studio epic (#17; TRF-05 #22 stays open for final
+  acceptance).
 
 ## Template-boundary follow-up (RFK-04/RFK-09/RFK-10)
 
