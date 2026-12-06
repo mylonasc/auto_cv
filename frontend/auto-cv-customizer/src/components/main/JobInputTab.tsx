@@ -1,6 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppState } from '../../contexts/AppStateContext';
-import apiService from '../../services/api';
+import type { ExperienceSection } from '../../types/cv';
+import type { CVVersionInfo } from '../../services/api';
+import { useCVVersion } from '../../hooks/useCVVersion';
+import { editText } from '../../domain/cvEditing';
+import { useUnsavedNavigation } from '../../hooks/useUnsavedNavigation';
 import './JobInputTab.css';
 
 const JobInputTab: React.FC = () => {
@@ -8,29 +12,32 @@ const JobInputTab: React.FC = () => {
   const [jobText, setJobText] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [companyName, setCompanyName] = useState('');
+  const [editingJobId, setEditingJobId] = useState<string | null>(null);
   
   // Experience preview state
-  const [cvData, setCvData] = useState<any>(null);
+  const versionsChanged = useCallback((versions: CVVersionInfo[]) => dispatch({ type: 'SET_CV_VERSIONS', payload: versions }), [dispatch]);
+  const source = useCVVersion(state.currentCVVersionId || 'master', versionsChanged);
+  const { data: cvData } = source;
   const [editingItemId, setEditingItemId] = useState<{type: 'experience' | 'personal', sectionIdx?: number, itemIdx?: number} | null>(null);
   const [editingText, setEditingText] = useState('');
   const [isSavingCV, setIsSavingCV] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const originalText = editingItemId?.type === 'personal' ? cvData?.personal_statement :
+    cvData?.experience_sections[editingItemId?.sectionIdx ?? -1]?.text_items[editingItemId?.itemIdx ?? -1];
+  useUnsavedNavigation(Boolean(editingItemId && editingText !== originalText), isSavingCV);
+  useEffect(() => { setEditingItemId(null); setEditingText(''); }, [state.currentCVVersionId]);
 
   useEffect(() => {
-    const fetchInitialData = async () => {
-      try {
-        const versions = await apiService.listCVVersions();
-        dispatch({ type: 'SET_CV_VERSIONS', payload: versions });
-        
-        // Fetch current version data
-        const versionId = state.currentCVVersionId || 'master';
-        const data = await apiService.getCVVersion(versionId);
-        setCvData(data);
-      } catch (error) {
-        console.error('Failed to fetch initial data:', error);
-      }
-    };
-    fetchInitialData();
-  }, [dispatch, state.currentCVVersionId]);
+    const selectedJob = state.jobDescriptions.find((job) => job.id === state.currentJobDescriptionId);
+    if (!selectedJob) {
+      return;
+    }
+
+    setEditingJobId(selectedJob.id);
+    setJobTitle(selectedJob.title || '');
+    setCompanyName(selectedJob.company || '');
+    setJobText(selectedJob.content || '');
+  }, [state.currentJobDescriptionId, state.jobDescriptions]);
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setJobText(e.target.value);
@@ -69,20 +76,61 @@ const JobInputTab: React.FC = () => {
       return;
     }
 
+    const now = new Date().toISOString();
+
+    if (editingJobId) {
+      const updatedJobs = state.jobDescriptions.map((job) =>
+        job.id === editingJobId
+          ? {
+              ...job,
+              title: jobTitle || 'Untitled Job',
+              company: companyName || 'Unknown Company',
+              content: jobText,
+              updatedAt: now,
+            }
+          : job
+      );
+      dispatch({ type: 'SET_JOB_DESCRIPTIONS', payload: updatedJobs });
+      dispatch({ type: 'SET_CURRENT_JOB_DESCRIPTION', payload: editingJobId });
+      return;
+    }
+
     const newJob = {
       id: Date.now().toString(),
       title: jobTitle || 'Untitled Job',
       company: companyName || 'Unknown Company',
       content: jobText,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      createdAt: now,
+      updatedAt: now,
     };
 
     const updatedJobs = [...state.jobDescriptions, newJob];
     dispatch({ type: 'SET_JOB_DESCRIPTIONS', payload: updatedJobs });
     dispatch({ type: 'SET_CURRENT_JOB_DESCRIPTION', payload: newJob.id });
-    
-    // Reset form
+    setEditingJobId(newJob.id);
+  };
+
+  const resetJobForm = () => {
+    setEditingJobId(null);
+    setJobText('');
+    setJobTitle('');
+    setCompanyName('');
+    dispatch({ type: 'SET_CURRENT_JOB_DESCRIPTION', payload: null });
+  };
+
+  const handleDeleteJob = () => {
+    if (!editingJobId) {
+      return;
+    }
+
+    const confirmed = window.confirm('Delete this saved job posting?');
+    if (!confirmed) {
+      return;
+    }
+
+    const updatedJobs = state.jobDescriptions.filter((job) => job.id !== editingJobId);
+    dispatch({ type: 'SET_JOB_DESCRIPTIONS', payload: updatedJobs });
+    setEditingJobId(null);
     setJobText('');
     setJobTitle('');
     setCompanyName('');
@@ -117,29 +165,25 @@ Nice to have:
 
   // Editing handlers
   const handleEditPersonal = () => {
+    if (!cvData || isSavingCV) return;
     setEditingItemId({ type: 'personal' });
     setEditingText(cvData.personal_statement);
   };
 
   const handleEditItem = (sectionIdx: number, itemIdx: number, text: string) => {
+    if (isSavingCV) return;
     setEditingItemId({ type: 'experience', sectionIdx, itemIdx });
     setEditingText(text);
   };
 
   const handleSaveCVEdit = async () => {
-    if (!editingItemId || !cvData) return;
+    if (!editingItemId || !cvData || isSavingCV) return;
     
-    const updated = JSON.parse(JSON.stringify(cvData));
-    if (editingItemId.type === 'personal') {
-      updated.personal_statement = editingText;
-    } else {
-      updated.experience_sections[editingItemId.sectionIdx!].text_items[editingItemId.itemIdx!] = editingText;
-    }
+    const updated = editText(cvData, editingItemId, editingText);
     
     try {
       setIsSavingCV(true);
-      await apiService.updateCVVersion(state.currentCVVersionId || 'master', updated);
-      setCvData(updated);
+      await source.save(updated);
       setEditingItemId(null);
     } catch (error) {
       console.error('Failed to save CV edit:', error);
@@ -151,9 +195,13 @@ Nice to have:
 
   return (
     <div className="job-input-tab">
+      {source.error && <p role="alert">{source.error}</p>}
       <div className="input-grid">
         <div className="input-section">
           <h2>1. Job Description</h2>
+          {editingJobId && (
+            <div className="editing-banner">Editing saved job posting</div>
+          )}
           <div className="form-group">
             <label htmlFor="jobTitle">Job Title</label>
             <input id="jobTitle" type="text" value={jobTitle} onChange={handleTitleChange} placeholder="e.g., Senior ML Engineer" className="form-input" />
@@ -170,17 +218,21 @@ Nice to have:
           </div>
 
           <div className="actions-row">
-            <label htmlFor="fileUpload" className="btn btn-secondary">📁 Upload <input id="fileUpload" type="file" onChange={handleFileUpload} accept=".txt" style={{ display: 'none' }} /></label>
+            <button className="btn btn-secondary" type="button" onClick={() => fileInputRef.current?.click()}>📁 Upload</button>
+            <input ref={fileInputRef} id="fileUpload" type="file" onChange={handleFileUpload} accept=".txt,.md,text/plain" style={{ display: 'none' }} />
             <button className="btn btn-secondary" onClick={handleLoadExample}>Example</button>
-            <button className="btn btn-primary" onClick={handleSaveJob} disabled={!jobText.trim()}>Save Job</button>
+            <button className="btn btn-primary" onClick={handleSaveJob} disabled={!jobText.trim()}>{editingJobId ? 'Update Job' : 'Save Job'}</button>
+            <button className="btn btn-secondary" onClick={resetJobForm}>New</button>
+            {editingJobId && <button className="btn btn-danger" onClick={handleDeleteJob}>Delete</button>}
           </div>
         </div>
 
         <div className="cv-preview-section">
           <h2>2. Review CV Draft</h2>
+          {cvData && <p>CV text format: {cvData.content_format === 'plain_text' ? 'Plain text (escaped when rendering)' : 'Authored LaTeX (preserve commands and escape special characters)'}</p>}
           <div className="form-group">
             <label htmlFor="cvVersion">Using CV Version:</label>
-            <select id="cvVersion" className="form-input" value={state.currentCVVersionId || 'master'} onChange={handleVersionChange}>
+            <select id="cvVersion" className="form-input" value={state.currentCVVersionId || 'master'} onChange={handleVersionChange} disabled={isSavingCV}>
               {state.cvVersions.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
             </select>
           </div>
@@ -192,9 +244,9 @@ Nice to have:
                <div className="preview-item">
                   {editingItemId?.type === 'personal' ? (
                     <div className="inline-edit">
-                      <textarea value={editingText} onChange={(e) => setEditingText(e.target.value)} rows={4} />
+                      <textarea disabled={isSavingCV} value={editingText} onChange={(e) => setEditingText(e.target.value)} rows={4} />
                       <div className="inline-actions">
-                        <button className="btn btn-xs" onClick={() => setEditingItemId(null)}>Cancel</button>
+                        <button className="btn btn-xs" disabled={isSavingCV} onClick={() => setEditingItemId(null)}>Cancel</button>
                         <button className="btn btn-xs btn-primary" onClick={handleSaveCVEdit} disabled={isSavingCV}>Save</button>
                       </div>
                     </div>
@@ -208,7 +260,7 @@ Nice to have:
             </div>
 
             {/* Experience Sections Preview */}
-            {cvData?.experience_sections.map((section: any, sIdx: number) => (
+            {cvData?.experience_sections.map((section: ExperienceSection, sIdx: number) => (
               <div key={sIdx} className="preview-section">
                 <div className="preview-section-header">
                   <strong>{section.company}</strong> ({section.duration})
@@ -217,9 +269,9 @@ Nice to have:
                   <div key={iIdx} className="preview-item">
                     {editingItemId?.type === 'experience' && editingItemId?.sectionIdx === sIdx && editingItemId?.itemIdx === iIdx ? (
                       <div className="inline-edit">
-                        <textarea value={editingText} onChange={(e) => setEditingText(e.target.value)} rows={3} />
+                        <textarea disabled={isSavingCV} value={editingText} onChange={(e) => setEditingText(e.target.value)} rows={3} />
                         <div className="inline-actions">
-                          <button className="btn btn-xs" onClick={() => setEditingItemId(null)}>Cancel</button>
+                          <button className="btn btn-xs" disabled={isSavingCV} onClick={() => setEditingItemId(null)}>Cancel</button>
                           <button className="btn btn-xs btn-primary" onClick={handleSaveCVEdit} disabled={isSavingCV}>Save</button>
                         </div>
                       </div>

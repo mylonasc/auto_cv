@@ -1,278 +1,39 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useAppState } from '../../contexts/AppStateContext';
-import apiService from '../../services/api';
+import { useProcessingControls } from '../../hooks/useProcessingControls';
+import { Button, StatusBadge } from '../common/Primitives';
+import { WorkingCopyEditor } from '../workflow/WorkingCopyEditor';
+import { JobStatusPanel, PostingAnalysis } from '../workflow/JobStatusPanel';
 import './ProcessingTab.css';
 
-const ProcessingTab: React.FC = () => {
-  const { state, dispatch } = useAppState();
-  const [isProcessing, setIsProcessing] = useState(false);
-  const eventSourceRef = useRef<EventSource | null>(null);
-
-  const startProcessing = async () => {
-    const currentJob = state.jobDescriptions.find(j => j.id === state.currentJobDescriptionId);
-    if (!currentJob) {
-      alert('Please select a job description first');
-      return;
-    }
-
-    try {
-      setIsProcessing(true);
-      const jobResponse = await apiService.createJob(
-        currentJob.content, 
-        'charilaos_mylonas',
-        state.currentCVVersionId || 'master'
-      );
-
-      dispatch({ 
-        type: 'SET_PROCESSING_STATE', 
-        payload: jobResponse 
-      });
-
-      startListeningToJob(jobResponse.jobId!);
-    } catch (error) {
-      console.error('Error starting job:', error);
-      setIsProcessing(false);
-      alert('Failed to start processing');
-    }
-  };
-
-  const startListeningToJob = (jobId: string) => {
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-    }
-
-    const eventSource = apiService.createJobStream(jobId);
-    eventSourceRef.current = eventSource;
-
-    eventSource.addEventListener('job_update', (event: MessageEvent) => {
-      try {
-        const data = JSON.parse(event.data);
-        const processingState = apiService.transformJobToProcessingState(data);
-        dispatch({ 
-          type: 'SET_PROCESSING_STATE', 
-          payload: { 
-            ...processingState,
-            result: state.processingState?.result || processingState.result
-          } 
-        });
-      } catch (e) {
-        console.error('Error parsing job_update:', e);
-      }
-    });
-
-    eventSource.addEventListener('job_complete', (event: MessageEvent) => {
-      try {
-        const data = JSON.parse(event.data);
-        const processingState = apiService.transformJobToProcessingState(data);
-        
-        dispatch({ 
-          type: 'SET_PROCESSING_STATE', 
-          payload: processingState
-        });
-
-        if (data.status === 'succeeded') {
-          dispatch({ type: 'SET_UI_STATE', payload: { activeTab: 'results', isLoading: false } });
-        } else {
-          dispatch({ type: 'SET_UI_STATE', payload: { isLoading: false } });
-        }
-
-        eventSource.close();
-        eventSourceRef.current = null;
-        setIsProcessing(false);
-      } catch (e) {
-        console.error('Error parsing job_complete:', e);
-      }
-    });
-
-    eventSource.onerror = (err) => {
-      console.error('SSE Error:', err);
-      eventSource.close();
-      eventSourceRef.current = null;
-      setIsProcessing(false);
-    };
-  };
-
-  const cancelJob = async () => {
-    if (!state.processingState?.jobId) return;
-    try {
-      await apiService.cancelJob(state.processingState.jobId);
-      dispatch({
-        type: 'SET_PROCESSING_STATE',
-        payload: {
-          ...state.processingState,
-          status: 'cancelled',
-          message: 'Job was cancelled by user'
-        }
-      });
-
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-        eventSourceRef.current = null;
-      }
-      setIsProcessing(false);
-    } catch (error: any) {
-      console.error('Error cancelling job:', error);
-      if (error.response?.status === 400) {
-        try {
-          const job = await apiService.getJob(state.processingState.jobId);
-          const processingState = apiService.transformJobToProcessingState(job);
-          dispatch({ type: 'SET_PROCESSING_STATE', payload: processingState });
-          if (processingState.status === 'succeeded') {
-            dispatch({ type: 'SET_UI_STATE', payload: { activeTab: 'results' } });
-          }
-        } catch (e) {
-          console.error('Error fetching job after cancel failure:', e);
-        }
-      }
-    }
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'queued': return '#ffa500';
-      case 'processing': return '#1e90ff';
-      case 'succeeded': return '#32cd32';
-      case 'failed': return '#ff4500';
-      case 'cancelled': return '#808080';
-      default: return '#000';
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-      }
-    };
-  }, []);
-
-  return (
-    <div className="processing-tab">
-      <div className="processing-header">
-        <h2>CV Processing</h2>
-        <div className="processing-actions">
-          {!state.processingState || ['succeeded', 'failed', 'cancelled'].includes(state.processingState.status) ? (
-            <button 
-              className="btn btn-primary"
-              onClick={startProcessing}
-              disabled={isProcessing || !state.currentJobDescriptionId}
-            >
-              {isProcessing ? 'Initializing...' : 'Start Processing'}
-            </button>
-          ) : (
-            <button className="btn btn-danger" onClick={cancelJob}>
-              Cancel Job
-            </button>
-          )}
-        </div>
-      </div>
-
-      {state.processingState && (
-        <div className="processing-content">
-          <div className="status-card">
-            <div className="status-header">
-              <span className="status-label">Status:</span>
-              <span 
-                className={`status-badge ${state.processingState.status}`}
-                style={{ backgroundColor: getStatusColor(state.processingState.status) }}
-              >
-                {state.processingState.status}
-              </span>
-            </div>
-            
-            <div className="progress-info">
-              <div className="progress-message">{state.processingState.progress || 'Initializing...'}</div>
-              <div className="detail-message">{state.processingState.message}</div>
-            </div>
-
-            {state.processingState.status === 'processing' && (
-              <div className="loader-container">
-                <div className="loader"></div>
-              </div>
-            )}
-          </div>
-
-          {state.processingState.error && (
-            <div className="error-card">
-              <h3>Error</h3>
-              <p>{state.processingState.error}</p>
-            </div>
-          )}
-
-          {state.processingState.jobAnalysis && (
-            <div className="job-analysis-details">
-              <h3>Job Posting Analysis Results</h3>
-              <p className="hint">Extracting key information from the job posting to ground the CV customization.</p>
-              
-              <div className="analysis-grid">
-                {state.processingState.jobAnalysis.industry_and_position_analysis && (
-                  <div className="analysis-card">
-                    <h4>Industry & Position</h4>
-                    <div className="analysis-item">
-                      <strong>Title:</strong> {state.processingState.jobAnalysis.industry_and_position_analysis.job_title}
-                    </div>
-                    <div className="analysis-item">
-                      <strong>Company:</strong> {state.processingState.jobAnalysis.industry_and_position_analysis.company_name}
-                    </div>
-                    <div className="analysis-item">
-                      <strong>Industry:</strong> {state.processingState.jobAnalysis.industry_and_position_analysis.industry}
-                    </div>
-                    <div className="skill-balance">
-                      <div className="balance-row">
-                        <span>Hands-on:</span>
-                        <div className="mini-bar-bg"><div className="mini-bar-fill" style={{ width: `${state.processingState.jobAnalysis.industry_and_position_analysis.hands_on_skills * 10}%` }}></div></div>
-                      </div>
-                      <div className="balance-row">
-                        <span>Business:</span>
-                        <div className="mini-bar-bg"><div className="mini-bar-fill" style={{ width: `${state.processingState.jobAnalysis.industry_and_position_analysis.business_skills * 10}%` }}></div></div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {state.processingState.jobAnalysis.basic_analysis && (
-                  <>
-                    <div className="analysis-card">
-                      <h4>Extracted Skills</h4>
-                      <div className="tags-container">
-                        {state.processingState.jobAnalysis.basic_analysis.skills?.split(';').map((s: string, i: number) => (
-                          <span key={i} className="skill-tag">{s.trim()}</span>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="analysis-card">
-                      <h4>Qualifications</h4>
-                      <ul className="qual-list">
-                        {state.processingState.jobAnalysis.basic_analysis.qualifications?.split(';').map((q: string, i: number) => (
-                          <li key={i}>{q.trim()}</li>
-                        ))}
-                      </ul>
-                      {state.processingState.jobAnalysis.basic_analysis.preferred_qualifications && (
-                        <>
-                          <h5>Preferred</h5>
-                          <ul className="qual-list preferred">
-                            {state.processingState.jobAnalysis.basic_analysis.preferred_qualifications.split(';').map((q: string, i: number) => (
-                              <li key={i}>{q.trim()}</li>
-                            ))}
-                          </ul>
-                        </>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!state.processingState && !isProcessing && (
-        <div className="no-processing">
-          <p>Click "Start Processing" to begin AI analysis using version: <strong>{state.cvVersions.find(v => v.id === state.currentCVVersionId)?.name || state.currentCVVersionId}</strong></p>
-        </div>
-      )}
-    </div>
-  );
-};
-
-export default ProcessingTab;
+export default function ProcessingTab() {
+  const c = useProcessingControls();
+  const display = c.activeJob || c.viewedJob;
+  return <div className="processing-tab">
+    <div className="processing-header"><h2>Guided CV Workflow</h2></div>
+    <section className="rewrite-controls-card"><h3>Stage 1: Job Analysis</h3>
+      <p>Analyze the selected job posting and extract requirements.</p>
+      <Button variant="primary" onClick={c.preview} disabled={!c.hasPosting || c.posting?.status === 'processing'}>
+        {c.posting?.status === 'processing' ? 'Running...' : 'Run Job Analysis Only'}</Button>
+      {c.posting && <section aria-label="Posting preview"><p role="status">Posting preview: <StatusBadge status={c.posting.status} /></p>
+        {c.posting.error && <p role="alert">{c.posting.error}</p>}
+        {c.posting.jobAnalysis && <PostingAnalysis analysis={c.posting.jobAnalysis} />}</section>}
+    </section>
+    <section className="rewrite-controls-card"><h3>Stage 2: CV Analysis + Personal Statement Selection</h3>
+      <p>Run complete posting and CV analysis, statement optimization and configured initial outputs. Stage 1 is an optional preview, not a prerequisite.</p>
+      <div className="processing-actions">{c.activeJob ? <Button variant="danger" onClick={c.cancel}>Cancel Running Analysis</Button> :
+        <Button variant="primary" disabled={c.starting || !c.hasPosting} onClick={c.start}>{c.starting ? 'Initializing...' : 'Run CV Analysis'}</Button>}
+        <Button disabled={!c.viewedJob?.result} onClick={c.showResults}>Open Analysis Results</Button></div>
+    </section>
+    {c.error && <p role="alert">{c.error}</p>}
+    <WorkingCopyEditor controls={c} />
+    <section className="rewrite-controls-card"><h3>Stage 4: CV PDF Rendering</h3>
+      <p>Render new artifacts from existing analysis using current filtering and selected template.</p>
+      <label>CV template<select aria-label="CV template" disabled={!c.id} value={c.template} onChange={event => c.setTemplate(event.target.value)}>
+        <option value="">Use saved template ({c.inheritedTemplate?.template_id || 'template2'}{c.inheritedTemplate?.template_path ? ' · explicit path' : ''})</option>
+        {c.template && !(c.template in c.registry.cv_templates) && <option value={c.template}>{c.template} (unavailable)</option>}
+        {Object.keys(c.registry.cv_templates).map(id => <option key={id} value={id}>{id}</option>)}</select></label>
+      <Button variant="primary" onClick={() => c.render(false)} disabled={c.rendering || !c.viewedJob?.result}>
+        {c.rendering ? 'Rendering...' : 'Render CV Artifacts'}</Button>
+    </section>
+    {display ? <JobStatusPanel job={display} /> : <p>Select a posting and source CV version to begin analysis, or load a result from History.</p>}
+  </div>;
+}

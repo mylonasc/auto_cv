@@ -15,5 +15,15 @@
 **/*.log
 **/autocv_output*/
 **/cv_section_data/
-**/assets/
 **/.venv**/
+# Mount runtime content explicitly; never bake drafts/submissions or credentials.
+data/
+.env
+.env.*
+assets/*.json
+assets/statements.txt
+assets/cover_letter/*.aux
+assets/cover_letter/*.out
+assets/cover_letter/*.pdf
+assets/cover_letter/temp*.tex
+assets/cover_letter/CoverLetter_MylonasC.tex

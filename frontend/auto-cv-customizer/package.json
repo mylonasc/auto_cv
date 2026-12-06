@@ -8,9 +8,13 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:cv": "playwright test --config playwright.cv.config.ts",
+    "test:visual": "playwright test --config playwright.visual.config.ts",
+    "test:unit": "tsc -p tsconfig.tests.json && node --experimental-strip-types --test tests/unit/*.test.ts"
   },
   "dependencies": {
+    "ajv": "^8.20.0",
     "axios": "^1.15.2",
     "classnames": "^2.5.1",
     "file-saver": "^2.0.5",

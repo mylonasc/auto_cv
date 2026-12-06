@@ -1,4 +1,16 @@
-import React, { createContext, useContext, useReducer, type Dispatch } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useReducer, useCallback, useRef, type Dispatch } from 'react';
+import type { BackendConfig } from '../types/view';
+import { initialWorkflow, workflowReducer } from '../domain/workflow';
+import type { WorkflowState, WorkflowAction } from '../domain/workflow';
+import { useWorkflow } from '../hooks/useWorkflow';
+import { DEFAULT_BACKEND_CONFIG } from '../types/api.generated';
+import { configToView } from '../services/mappers';
+export type {
+  BackendConfig, ProcessingState, WorkingCopy, ModelConfig, RewritePolicy,
+  AnalysisPolicy, OutputsConfig, SummaryMetrics, CVResultItem, CVResultSection,
+  Artifact, Submission, JobAnalysis, BackendJob, CVJobResult, SectionFilterConfig,
+  WorkingCopyItem, WorkingCopySection,
+} from '../types/view';
 
 // Define the state shape
 export interface AppState {
@@ -10,8 +22,7 @@ export interface AppState {
   currentCVVersionId: string | null;
   // Backend configuration
   backendConfig: BackendConfig;
-  // Processing state
-  processingState: ProcessingState | null;
+  workflow: WorkflowState;
   // UI state
   uiState: UIState;
 }
@@ -23,7 +34,7 @@ type AppStateAction =
   | { type: 'SET_CV_VERSIONS'; payload: CVVersionInfo[] }
   | { type: 'SET_CURRENT_CV_VERSION'; payload: string | null }
   | { type: 'SET_BACKEND_CONFIG'; payload: BackendConfig }
-  | { type: 'SET_PROCESSING_STATE'; payload: ProcessingState | null }
+  | { type: 'WORKFLOW'; payload: WorkflowAction }
   | { type: 'SET_UI_STATE'; payload: Partial<UIState> }
   | { type: 'RESET_STATE' };
 
@@ -43,69 +54,14 @@ export interface CVVersionInfo {
   last_modified: number;
 }
 
-export interface CVData {
-  personal_statement: string;
-  alternative_statements: string[];
-  experience_sections: ExperienceSection[];
-}
-
-export interface ExperienceSection {
-  company: string;
-  duration: string;
-  position: string;
-  text_items: string[];
-}
-
-export interface BackendConfig {
-  // LLM settings
-  analysisModel: ModelConfig;
-  statementEditorModel: ModelConfig;
-  coverLetterEditorModel: ModelConfig;
-  // Processing policies
-  rewritePolicy: RewritePolicy;
-  analysisPolicy: AnalysisPolicy;
-  // Outputs
-  outputs: OutputsConfig;
-  concurrency_limit: number;
-}
-
-export interface ModelConfig {
-  provider: 'ollama' | 'google';
-  model: string;
-  config: Record<string, any>;
-}
-
-export interface RewritePolicy {
-  maxSectionItemsKeep: number;
-  minSectionItemsKeep: number;
-  minRelevanceScore: number;
-}
-
-export interface AnalysisPolicy {
-  maxSectionParseRetries: number;
-}
-
-export interface OutputsConfig {
-  includeCoverLetter: boolean;
-  renderPDF: boolean;
-  includeLaTeX: boolean;
-  includeScoringComments: boolean;
-}
-
-export interface ProcessingState {
-  jobId: string | null;
-  status: 'queued' | 'processing' | 'succeeded' | 'failed' | 'cancelled';
-  progress: string | null;
-  message: string | null;
-  result: CVJobResult | null;
-  jobAnalysis: any | null;
-  error: string | null;
-  lastSuccessfulJobId?: string | null;
-}
+// Compatibility re-export while RFK-03/RFK-09 untangle the remaining context types.
+export type {
+  CVData, CandidateMeta, CVTemplateMeta, MotivationLetterTemplateMeta, ExperienceSection,
+} from '../types/cv';
 
 export interface UIState {
   sidebarCollapsed: boolean;
-  activeTab: 'jobInput' | 'processing' | 'results' | 'editor' | 'history';
+  activeTab: 'jobInput' | 'processing' | 'results' | 'editor' | 'history' | 'submissions' | 'studio';
   // Modals
   showJobDescriptionManager: boolean;
   showConfigurationPanel: boolean;
@@ -114,13 +70,20 @@ export interface UIState {
   isLoading: boolean;
 }
 
-export interface CVJobResult {
-  job_id: string;
-  status: string;
-  summary_metrics: any;
-  experience_analysis: any[];
-  artifacts: any[];
-}
+const JOB_STORAGE_KEY = 'auto_cv_saved_jobs_v1';
+
+const isValidJobDescription = (value: unknown): value is JobDescription => {
+  const v = value as Partial<JobDescription>;
+  return (
+    !!v &&
+    typeof v.id === 'string' &&
+    typeof v.title === 'string' &&
+    typeof v.company === 'string' &&
+    typeof v.content === 'string' &&
+    typeof v.createdAt === 'string' &&
+    typeof v.updatedAt === 'string'
+  );
+};
 
 // Initial state
 const initialState: AppState = {
@@ -128,27 +91,8 @@ const initialState: AppState = {
   currentJobDescriptionId: null,
   cvVersions: [],
   currentCVVersionId: 'master',
-  backendConfig: {
-    analysisModel: { provider: 'ollama', model: 'llama3.1:latest', config: {} },
-    statementEditorModel: { provider: 'google', model: 'models/gemini-2.5-flash-preview-05-20', config: {} },
-    coverLetterEditorModel: { provider: 'google', model: 'models/gemini-2.5-flash-preview-05-20', config: {} },
-    rewritePolicy: {
-      maxSectionItemsKeep: 6,
-      minSectionItemsKeep: 1,
-      minRelevanceScore: 3
-    },
-    analysisPolicy: {
-      maxSectionParseRetries: 3
-    },
-    outputs: {
-      includeCoverLetter: true,
-      renderPDF: true,
-      includeLaTeX: true,
-      includeScoringComments: true
-    },
-    concurrency_limit: 5
-  },
-  processingState: null,
+  backendConfig: configToView(DEFAULT_BACKEND_CONFIG),
+  workflow: initialWorkflow,
   uiState: {
     sidebarCollapsed: false,
     activeTab: 'jobInput',
@@ -159,11 +103,53 @@ const initialState: AppState = {
   }
 };
 
+const getInitialState = (): AppState => {
+  if (typeof window === 'undefined') {
+    return initialState;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(JOB_STORAGE_KEY);
+    if (!raw) {
+      return initialState;
+    }
+
+    const parsed = JSON.parse(raw);
+    const savedJobs = Array.isArray(parsed?.jobDescriptions)
+      ? parsed.jobDescriptions.filter(isValidJobDescription)
+      : [];
+    const savedCurrentId =
+      typeof parsed?.currentJobDescriptionId === 'string'
+        ? parsed.currentJobDescriptionId
+        : null;
+
+    const currentExists = savedCurrentId
+      ? savedJobs.some((job: JobDescription) => job.id === savedCurrentId)
+      : false;
+
+    return {
+      ...initialState,
+      jobDescriptions: savedJobs,
+      currentJobDescriptionId: currentExists ? savedCurrentId : null,
+    };
+  } catch (error) {
+    console.error('Failed to load saved jobs from localStorage:', error);
+    return initialState;
+  }
+};
+
 // Reducer
 function appStateReducer(state: AppState, action: AppStateAction): AppState {
   switch (action.type) {
     case 'SET_JOB_DESCRIPTIONS':
-      return { ...state, jobDescriptions: action.payload };
+      return {
+        ...state,
+        jobDescriptions: action.payload,
+        currentJobDescriptionId:
+          state.currentJobDescriptionId && action.payload.some((job: JobDescription) => job.id === state.currentJobDescriptionId)
+            ? state.currentJobDescriptionId
+            : action.payload[0]?.id || null,
+      };
     case 'SET_CURRENT_JOB_DESCRIPTION':
       return { ...state, currentJobDescriptionId: action.payload };
     case 'SET_CV_VERSIONS':
@@ -172,19 +158,7 @@ function appStateReducer(state: AppState, action: AppStateAction): AppState {
       return { ...state, currentCVVersionId: action.payload };
     case 'SET_BACKEND_CONFIG':
       return { ...state, backendConfig: action.payload };
-    case 'SET_PROCESSING_STATE': {
-      const lastSuccessfulJobId = action.payload?.status === 'succeeded' 
-        ? action.payload.jobId 
-        : state.processingState?.lastSuccessfulJobId;
-      
-      return { 
-        ...state, 
-        processingState: action.payload ? {
-          ...action.payload,
-          lastSuccessfulJobId
-        } : null 
-      };
-    }
+    case 'WORKFLOW': return { ...state, workflow: workflowReducer(state.workflow, action.payload) };
     case 'SET_UI_STATE':
       return { ...state, uiState: { ...state.uiState, ...action.payload } };
     case 'RESET_STATE':
@@ -198,15 +172,47 @@ function appStateReducer(state: AppState, action: AppStateAction): AppState {
 const AppStateContext = createContext<{
   state: AppState;
   dispatch: Dispatch<AppStateAction>;
-}>({
-  state: initialState,
-  dispatch: () => null
-});
+  workflow: ReturnType<typeof useWorkflow>;
+  guardNavigation: (guard: () => boolean) => () => void;
+} | null>(null);
 
 export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, dispatch] = useReducer(appStateReducer, initialState);
+  const [state, rawDispatch] = useReducer(appStateReducer, undefined, getInitialState);
+  const current = useRef(state);
+  useLayoutEffect(() => { current.current = state; }, [state]);
+  const navigationGuard = useRef<(() => boolean) | null>(null);
+  const guardNavigation = useCallback((guard: () => boolean) => {
+    navigationGuard.current = guard;
+    return () => { if (navigationGuard.current === guard) navigationGuard.current = null; };
+  }, []);
+  const dispatch = useCallback((action: AppStateAction) => {
+    const leaving = action.type === 'SET_UI_STATE' && action.payload.activeTab !== undefined &&
+      action.payload.activeTab !== current.current.uiState.activeTab ||
+      action.type === 'SET_CURRENT_CV_VERSION' && action.payload !== current.current.currentCVVersionId;
+    if (leaving && navigationGuard.current && !navigationGuard.current()) return;
+    rawDispatch(action);
+  }, []);
+  const send = useCallback((payload: WorkflowAction) => dispatch({ type: 'WORKFLOW', payload }), [dispatch]);
+  const workflow = useWorkflow(state.workflow, send);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    try {
+      const payload = {
+        jobDescriptions: state.jobDescriptions,
+        currentJobDescriptionId: state.currentJobDescriptionId,
+      };
+      window.localStorage.setItem(JOB_STORAGE_KEY, JSON.stringify(payload));
+    } catch (error) {
+      console.error('Failed to save jobs to localStorage:', error);
+    }
+  }, [state.jobDescriptions, state.currentJobDescriptionId]);
+
   return (
-    <AppStateContext.Provider value={{ state, dispatch }}>
+    <AppStateContext.Provider value={{ state, dispatch, workflow, guardNavigation }}>
       {children}
     </AppStateContext.Provider>
   );

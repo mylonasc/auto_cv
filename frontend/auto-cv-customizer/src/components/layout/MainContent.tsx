@@ -8,12 +8,16 @@ import ProcessingTab from '../main/ProcessingTab';
 import ResultsTab from '../main/ResultsTab';
 import EditorTab from '../main/EditorTab';
 import HistoryTab from '../main/HistoryTab';
+import SubmissionsTab from '../main/SubmissionsTab';
+import StudioTab from '../studio/StudioTab';
 
 const MainContent: React.FC = () => {
   const { state, dispatch } = useAppState();
 
   const renderTabContent = () => {
     switch (state.uiState.activeTab) {
+      case 'studio':
+        return <StudioTab />;
       case 'jobInput':
         return <JobInputTab />;
       case 'processing':
@@ -24,6 +28,8 @@ const MainContent: React.FC = () => {
         return <EditorTab />;
       case 'history':
         return <HistoryTab />;
+      case 'submissions':
+        return <SubmissionsTab />;
       default:
         return <JobInputTab />;
     }
@@ -32,6 +38,7 @@ const MainContent: React.FC = () => {
   return (
     <main className="main-content">
       <div className="tab-bar">
+        <button className={state.uiState.activeTab === 'studio' ? 'active' : ''} onClick={() => dispatch({ type: 'SET_UI_STATE', payload: { activeTab: 'studio' } })}>Template Studio</button>
         <button 
           className={state.uiState.activeTab === 'jobInput' ? 'active' : ''}
           onClick={() => dispatch({ type: 'SET_UI_STATE', payload: { activeTab: 'jobInput' } })}
@@ -42,25 +49,31 @@ const MainContent: React.FC = () => {
           className={state.uiState.activeTab === 'processing' ? 'active' : ''}
           onClick={() => dispatch({ type: 'SET_UI_STATE', payload: { activeTab: 'processing' } })}
         >
-          Processing
+          Workflow Stages
         </button>
         <button 
           className={state.uiState.activeTab === 'results' ? 'active' : ''}
           onClick={() => dispatch({ type: 'SET_UI_STATE', payload: { activeTab: 'results' } })}
         >
-          Results
+          Analysis Results
         </button>
         <button 
           className={state.uiState.activeTab === 'editor' ? 'active' : ''}
           onClick={() => dispatch({ type: 'SET_UI_STATE', payload: { activeTab: 'editor' } })}
         >
-          Editor
+          CV Data Editor
         </button>
         <button 
           className={state.uiState.activeTab === 'history' ? 'active' : ''}
           onClick={() => dispatch({ type: 'SET_UI_STATE', payload: { activeTab: 'history' } })}
         >
           History
+        </button>
+        <button 
+          className={state.uiState.activeTab === 'submissions' ? 'active' : ''}
+          onClick={() => dispatch({ type: 'SET_UI_STATE', payload: { activeTab: 'submissions' } })}
+        >
+          Submissions
         </button>
       </div>
       <div className="tab-content">
