@@ -86,6 +86,9 @@ data/jobs/
 data/cache/
 data/cv_section_data/
 data/archive/
+data/working_cvs/
+data/render_records/
+data/template_packages/
 server_application/backend/cache/*.tmp
 server_application/backend/artifacts/
 server_application/backend/jobs/*.json
