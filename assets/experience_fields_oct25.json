@@ -8,7 +8,8 @@
             "Led integration of the agentic AI platform with two legacy systems and created a modular, reusable orchestrator agent template.",
             "Implemented CI/CD pipelines and configured internal IaC templates (Terraform, Ansible, containerization, GitLab).",
             "Built an internal LangGraph evaluation and benchmarking library to systematically test agent reliability, reducing token consumption by 35\\% across revised agent factory templates for target use cases.",
-            "Owned authentication and authorization architecture for hybrid-cloud API integrations, led the related governance process, and built the backend token-exchange service."
+            "Owned authentication and authorization architecture for hybrid-cloud API integrations, led the related governance process, and built the backend token-exchange service.",
+            "Implemented custom agentic hybrid RAG conversational chatbot with LangGraph, and benchmarked it against the client’s pre-existing one (Dataiku-native), demonstrating 66.7\\% improvement in correctness as measured by LLM-as-a-judge benchmarks on SME-provided QA pairs."
         ]
     },
     {
